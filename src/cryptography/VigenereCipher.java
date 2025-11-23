@@ -25,6 +25,7 @@ import javax.swing.border.TitledBorder;
 
 public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionListener{
 	//Logic
+	private File tmp;
 	private String keyWord;
 	private int shift;	
 	private int engStartIndex;
@@ -71,6 +72,7 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 	private int incrementG;
 	private int incrementB;	
 	private int printRate;
+	private Timer workPanelShowTimer;
 			
 	public VigenereCipher() {
 		keyWord="shark";
@@ -85,6 +87,13 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 		incrementG=255;
 		incrementB=255;
 		printRate = 5;
+	if(!Files.isRegularFile(Path.of("files\\.tmp"))) {
+		tmp = new File("files\\.tmp");
+		try {
+			tmp.createNewFile();
+		} catch (IOException e) {
+			e.printStackTrace();
+		}
 		
 		mainFrame = new JFrame("VigenereCipher");
 		mainFrame.setResizable(false);
@@ -97,10 +106,24 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 		imagePanel = new ImagePanel(new ImageIcon("image\\frameBackgroundBW.jpg").getImage());
 		mainPanel.setLayout(new GridBagLayout());
 		mainFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		mainFrame.addWindowListener(new WindowAdapter() {
+			public void windowClosing(WindowEvent e) {
+				tmp.delete();
+				System.exit(0);
+			}
+		});
 		mainFrame.setIconImage(img);
 		mainPanel.setPreferredSize(new Dimension(1024,768));
 		imagePanel.setPreferredSize(new Dimension(1024,768));
 		mainFrame.add(mainPanel, BorderLayout.CENTER);
+		mainFrame.addMouseMotionListener(new MouseAdapter() {
+			public void mouseMoved(MouseEvent e) {
+				workPanelShowTimer.restart();
+				informationLabel.setForeground(new Color(0xAD0011));
+				informationLabel.setText("Timer reset. 2 mins left");
+			}
+		});		
+		
 		imagePanel.setLayout(new GridBagLayout());
 		imagePanel.setVisible(false);
 		passwordField = new JPasswordField(10);
@@ -233,18 +256,25 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 		textCipherTextArea.setRows(5);
 		textCipherTextArea.setWrapStyleWord(true);		
 		textCipherTextArea.setBackground(new Color(20,20,20));
-		textCipherTextArea.setForeground(new Color(0x91FFF4));
-		textCipherTextArea.setSelectedTextColor(new Color(0xAD0011));
+		textCipherTextArea.setForeground(new Color(0xAD0011));
+		textCipherTextArea.setSelectedTextColor(new Color(0x91FFF4));
 		textCipherTextArea.setSelectionColor(new Color(20,20,20));		
 		textCipherTextArea.setFont(new Font("Aerial", Font.BOLD, 18));
 		textCipherTextArea.setTabSize(3);		
 		textCipherTextArea.setBorder(BorderFactory.createCompoundBorder(messageLabelBorder, 
-				BorderFactory.createEmptyBorder(10, 25, 10, 50)));			
+				BorderFactory.createEmptyBorder(10, 25, 10, 50)));		
+		textCipherTextArea.addMouseMotionListener(new MouseAdapter() {
+			public void mouseMoved(MouseEvent e) {
+				workPanelShowTimer.restart();
+				informationLabel.setForeground(new Color(0xAD0011));
+				informationLabel.setText("Timer reset. 2 mins left");
+			}
+		});
         
         textCipherScrollPane = new JScrollPane(textCipherTextArea);
 		textCipherScrollPane.setPreferredSize(new Dimension(950,540));
 		textCipherScrollPane.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
-		textCipherScrollPane.setOpaque(false);		
+		textCipherScrollPane.setOpaque(false);				
 		gbc = new GridBagConstraints();
 		gbc.gridx = 0;
 		gbc.gridy = 1;
@@ -423,7 +453,20 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 		mainFrame.pack();
 		mainFrame.setLocationRelativeTo(null);
 		mainFrame.setVisible(true);					
-		GUIBorderFlash(); 		
+		GUIBorderFlash(); 
+		
+		workPanelShowTimer = new Timer(120000, new ActionListener() {
+			public void actionPerformed(ActionEvent ae) {
+				clearScreenButton.doClick();
+				keywordTextField.setText("shark");
+				shiftSpinner.setValue(0);
+				passwordPane.setVisible(true);            
+            	imagePanel.setVisible(false);
+            	workPanelShowTimer.stop();
+			}
+		});
+	}else {System.exit(0);
+	}
 	}	
 	
 	public static void main(String[] args) throws UnsupportedAudioFileException, IOException, LineUnavailableException{
@@ -454,9 +497,14 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 			}
             if(pass.hashCode()==tempPassHash) {
             	GameSoundPlayback.secureUplinkSoundClip.stop();
-    			GameSoundPlayback.welcomeSoundClip.start();
+            	GameSoundPlayback.welcomeSoundClip.start();
+    			passwordField.setText("");
+    			for (int i = 0; i < input.length; i++) {
+    				input[i]=0;
+    			}
             	passwordPane.setVisible(false);            
             	imagePanel.setVisible(true);
+            	workPanelShowTimer.start();
             }
             //Zero out the possible password, for security.
             Arrays.fill(input, '0');
@@ -767,7 +815,7 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 	}
 	
 	public void GUIBorderFlash() {
-		int delay = 10000; 	
+		int delay = 7000; 	
 		  ActionListener taskPerformer = new ActionListener() {
 		      public void actionPerformed(ActionEvent evt) {
 		    	  informationLabel.setForeground(new Color(0xFFFFFF));
@@ -800,6 +848,7 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 		}			
 		GameSoundPlayback.closingRootSoundClip.start();		
 		Thread.sleep(3000);
+		tmp.delete();
 		System.exit(0);
 	}
 }
