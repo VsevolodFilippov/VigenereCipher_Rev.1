@@ -1,9 +1,13 @@
 package cryptography;
 
 import java.util.*;
+import java.util.List;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.image.BufferedImage;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
@@ -15,6 +19,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import javax.imageio.ImageIO;
+import javax.sound.sampled.Clip;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
 import javax.swing.*;
@@ -23,450 +28,587 @@ import javax.swing.border.BevelBorder;
 import javax.swing.border.Border;
 import javax.swing.border.TitledBorder;
 
-public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionListener{
-	//Logic
-	private File tmp;
-	private String keyWord;
-	private int shift;	
-	private int engStartIndex;
-	private int engLength;
-	private TreeMap<Integer, Character> plainAlphabet;
-	private SortedMap<Integer, Character> tempMap;
-	private char[][] vigenereSquare;
-	private String plainText;
-	private String cipher;	
-	private int cipherCharsSequencer;
-	private Timer cipherPrintTimer;
-	private static Thread gameSoundThread;
-	private static Thread backgroundSoundThread;
-	
-	//GUI	
-	public int tempPassHash;
-	private JFrame mainFrame;
-	private JPanel mainPanel;
-	private JPanel imagePanel;
-	private BufferedImage img;
-	private JPasswordField passwordField;
-	private JButton okayButton;
-	private JPanel passwordPane;
-	private JLabel label;
-	private JPanel adjustmentsPane;
-	private JPanel actionPane;	
-	private JTextField keywordTextField;	
-	private JLabel shiftSpinnerLabel;
-	private JSpinner shiftSpinner;
-	private JPanel infoPanel;
-	private JLabel informationLabel;
-	private JScrollPane textCipherScrollPane;
-	private JTextArea textCipherTextArea;
-	private JButton cipherButton;
-	private JButton decipherButton;
-	private JButton readFileButton;
-	private JButton writeFileButton;
-	private JButton equalizeButton;
-	private JButton clearScreenButton;
-	private JButton exitButton;	
-	private Random random;
-	private Border messageLabelBeveledBorder;
-	private int incrementR;
-	private int incrementG;
-	private int incrementB;	
-	private int printRate;
-	private Timer workPanelShowTimer;
-			
-	public VigenereCipher() {
-		keyWord="shark";
-		shift=0;	
-		engStartIndex = 97;
-		engLength = 26;
-		plainText = "";	
-		cipher = "";		
-		tempPassHash = 1477914;			
-		random = new Random();
-		incrementR=255;
-		incrementG=255;
-		incrementB=255;
-		printRate = 5;
-	if(!Files.isRegularFile(Path.of("files\\.tmp"))) {
-		tmp = new File("files\\.tmp");
-		try {
-			tmp.createNewFile();
-		} catch (IOException e) {
-			e.printStackTrace();
-		}
+public class VigenereCipher extends Component implements ActionListener {
+		//Logic
+		private File tmp;
+		private String keyWord;
+		private int shift;	
+		private int engStartIndex;
+		private int engLength;
+		private TreeMap<Integer, Character> plainAlphabet;
+		private SortedMap<Integer, Character> tempMap;
+		private char[][] vigenereSquare;
+		private String plainText;
+		private String cipher;	
+		private int cipherCharsSequencer;
+		private Timer cipherPrintTimer;
+		private static Thread gameSoundThread;
+		private static Thread backgroundSoundThread;
 		
-		mainFrame = new JFrame("VigenereCipher");
-		mainFrame.setResizable(false);
-		try {
-    	    img = ImageIO.read(new File("image\\Emblem.jpg"));
-    	} catch (IOException e) {
-    		e.printStackTrace();
-    	} 
-		mainPanel = new ImagePanel(new ImageIcon("image\\frameBackground.jpg").getImage());	
-		imagePanel = new ImagePanel(new ImageIcon("image\\frameBackgroundBW.jpg").getImage());
-		mainPanel.setLayout(new GridBagLayout());
-		mainFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-		mainFrame.addWindowListener(new WindowAdapter() {
-			public void windowClosing(WindowEvent e) {
-				tmp.delete();
-				System.exit(0);
-			}
-		});
-		mainFrame.setIconImage(img);
-		mainPanel.setPreferredSize(new Dimension(1024,768));
-		imagePanel.setPreferredSize(new Dimension(1024,768));
-		mainFrame.add(mainPanel, BorderLayout.CENTER);
-		mainFrame.addMouseMotionListener(new MouseAdapter() {
-			public void mouseMoved(MouseEvent e) {
-				workPanelShowTimer.restart();
-				informationLabel.setForeground(new Color(0xAD0011));
-				informationLabel.setText("Timer reset. 2 mins left");
-			}
-		});		
-		
-		imagePanel.setLayout(new GridBagLayout());
-		imagePanel.setVisible(false);
-		passwordField = new JPasswordField(10);
-		passwordField.setActionCommand("Ok");
-		passwordField.setPreferredSize(new Dimension(200,22));
-		passwordField.setEchoChar((char)926);
-		passwordField.setCaretColor(Color.BLUE);
-		passwordField.setBackground(new Color(0x18181A));
-		passwordField.setForeground(Color.WHITE);
-		passwordField.setHorizontalAlignment(JTextField.CENTER);
-		passwordField.setFont(new Font("Aerial", Font.BOLD, 14));	
-		passwordField.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x461215)));
-		passwordField.addActionListener(this);	
-		okayButton = new JButton("Ok");
-		okayButton.setPreferredSize(new Dimension(50,22));
-		okayButton.setBackground(new Color(0x18181A));
-		okayButton.setForeground(new Color(0x4EA0DC));
-		okayButton.setFocusable(false);
-		okayButton.setBorder(BorderFactory.createSoftBevelBorder(0, Color.DARK_GRAY, new Color(0x461215)));
-		okayButton.addActionListener(this);
-		okayButton.setActionCommand("Ok");
-		label = new JLabel("Password");
-		label.setForeground(Color.LIGHT_GRAY);
-		label.setFont(new Font("Times New Roman", Font.ITALIC, 18));
-		label.setLabelFor(passwordField);
-		passwordPane = new JPanel(new FlowLayout(FlowLayout.TRAILING));
-		passwordPane.setOpaque(false);
-		passwordPane.add(label);
-		passwordPane.add(passwordField);
-		passwordPane.add(okayButton);
-		passwordPane.setVisible(true);		
-        GridBagConstraints gbc;
-        gbc = new GridBagConstraints();
-		gbc.gridx = 0;
-		gbc.gridy = 0;
-		gbc.insets = new Insets(620,0,0,0);
-		mainPanel.add(passwordPane, gbc);
-		
-		gbc = new GridBagConstraints();
-		gbc.gridx = 0;
-		gbc.gridy = 0;		
-		mainPanel.add(imagePanel, gbc);
+		//GUI	
+		public int tempPassHash;
+		private JFrame mainFrame;
+		private JPanel mainPanel;
+		private JPanel imagePanel;
+		private BufferedImage img;
+		private BufferedImage img0;
+		private JPasswordField passwordField;
+		private JButton okayButton;
+		private JPanel passwordPane;
+		private JLabel label;
+		private JPanel adjustmentsPane;
+		private JPanel actionPane;	
+		private JTextField keywordTextField;	
+		private JLabel shiftSpinnerLabel;
+		private JSpinner shiftSpinner;
+		private JPanel infoPanel;
+		private JLabel informationLabel;
+		private JScrollPane textCipherScrollPane;
+		private JTextArea textCipherTextArea;
+		private JButton cipherButton;
+		private JButton decipherButton;
+		private JButton readFileButton;
+		private JButton writeFileButton;
+		private JButton equalizeButton;
+		private JButton clearScreenButton;
+		private JButton exitButton;	
+		private Random random;
+		private Border messageLabelBeveledBorder;
+		private int incrementR;
+		private int incrementG;
+		private int incrementB;	
+		private int printRate;
+		private Timer workPanelShowTimer;
+		private Formatter form;
+		private long lastKeyFiredTime;
+		private long currentKeyFiredTime;
+		private Cursor customCursor;
+		private Cursor textEditorCursor;
+		private Point[] dragOffset;		
+		private Timer imageTransitionTimer;
+		private Timer bgChangeTimer;
+		private String transitAlpha;
+		private String decrement;
+		private int imageArrayIndex;
+		private int bgTransitionDelay;
 				
-		adjustmentsPane = new JPanel();
-		adjustmentsPane.setPreferredSize(new Dimension(1024,135));
-		adjustmentsPane.setBackground(Color.BLUE);
-		adjustmentsPane.setOpaque(false);
-		adjustmentsPane.setLayout(new GridBagLayout());
-		gbc = new GridBagConstraints();
-		gbc.gridx = 0;
-		gbc.gridy = 0;
-		gbc.gridwidth = 6;
-		imagePanel.add(adjustmentsPane, gbc);
-		
-		keywordTextField= new JTextField(keyWord,10);
-		keywordTextField.setOpaque(false);
-		keywordTextField.setCaretColor(Color.RED);
-		keywordTextField.setForeground(new Color(0xFFFFFF));
-		keywordTextField.setFont(new Font("Aerial", Font.BOLD, 18));		
-		keywordTextField.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 1, Color.DARK_GRAY));		
-		keywordTextField.setHorizontalAlignment(JTextField.CENTER);		
-		gbc = new GridBagConstraints();
-		gbc.gridx = 0;
-		gbc.gridy = 0;
-		gbc.insets = new Insets(0,200,0,50);
-		adjustmentsPane.add(keywordTextField, gbc);
-		
-		shiftSpinnerLabel = new JLabel("Shift");
-		shiftSpinnerLabel.setForeground(Color.WHITE);
-		shiftSpinnerLabel.setFont(new Font("Aerial", Font.ITALIC, 16));
-		gbc = new GridBagConstraints();
-		gbc.gridx = 1;
-		gbc.gridy = 0;
-		gbc.insets = new Insets(0,0,0,5);
-		adjustmentsPane.add(shiftSpinnerLabel, gbc);
-		shiftSpinner = new JSpinner();
-		shiftSpinner.setModel(new SpinnerNumberModel(0,0,null,1));		
-		shiftSpinner.setFont(new Font("Aerial", Font.BOLD, 16));
-		shiftSpinner.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
-		shiftSpinner.setFocusable(false);
-		gbc = new GridBagConstraints();
-		gbc.gridx = 2;
-		gbc.gridy = 0;
-		gbc.ipadx = 20;
-		gbc.insets = new Insets(0,0,0,75);
-		adjustmentsPane.add(shiftSpinner, gbc);
-		
-		Border infoPanelBeveledBorder = BorderFactory.createBevelBorder(BevelBorder.LOWERED, Color.BLACK, Color.DARK_GRAY);
-		TitledBorder infoPanelBorder = BorderFactory.createTitledBorder(infoPanelBeveledBorder, "Info", TitledBorder.CENTER, 
-				TitledBorder.DEFAULT_POSITION, new Font("Aerial", Font.ITALIC, 14), Color.WHITE);
-		
-		infoPanel = new JPanel();
-		infoPanel.setPreferredSize(new Dimension(350,90));		
-		infoPanel.setBorder(infoPanelBorder);
-		infoPanel.setLayout(new GridBagLayout());
-		infoPanel.setOpaque(false);
-		gbc = new GridBagConstraints();
-		gbc.gridx = 3;
-		gbc.gridy = 0;		
-		adjustmentsPane.add(infoPanel, gbc);	
-		
-		messageLabelBeveledBorder = BorderFactory.createBevelBorder(BevelBorder.LOWERED, Color.BLACK, Color.BLACK);
-		TitledBorder messageLabelBorder = BorderFactory.createTitledBorder(messageLabelBeveledBorder, "Message", TitledBorder.RIGHT, 
-				TitledBorder.DEFAULT_POSITION, new Font("Aerial", Font.ITALIC, 14), Color.WHITE);
-						
-		String s = String.format("%tH:%tM", Calendar.getInstance(), Calendar.getInstance());
-		informationLabel = new JLabel(s);
-		informationLabel.setFont(new Font("Times New Roman", Font.BOLD, 20));
-		informationLabel.setForeground(new Color(0xFFFFFF));
-		informationLabel.setBorder(BorderFactory.createEmptyBorder());
-		informationLabel.setFocusable(false);
-		gbc = new GridBagConstraints();
-		gbc.gridx = 0;
-		gbc.gridy = 0;		
-		gbc.insets = new Insets(0,0,10,0);
-		infoPanel.add(informationLabel, gbc);		
-		
-		textCipherTextArea = new JTextArea(
-				"28.\sSummary of Text Aids.\r\n"
-				+ "J-----J = Stress Mark\r\n"
-				+ "X = Period\r\n"
-				+ "Y = Comma\r\n"
-				+ "UD = Question Mark\r\n"
-				+ "XX = Colon\r\n"
-				+ "XY = Semicolon\r\n"
-				+ "KK------KK = Parenthesis \r\n"
-				+ "YY = Hyphen, Dash, Slant\r\n");
-		textCipherTextArea.setColumns(80);
-		textCipherTextArea.setLineWrap(true);
-		textCipherTextArea.setRows(5);
-		textCipherTextArea.setWrapStyleWord(true);		
-		textCipherTextArea.setBackground(new Color(20,20,20));
-		textCipherTextArea.setForeground(new Color(0xAD0011));
-		textCipherTextArea.setSelectedTextColor(new Color(0x91FFF4));
-		textCipherTextArea.setSelectionColor(new Color(20,20,20));		
-		textCipherTextArea.setFont(new Font("Aerial", Font.BOLD, 18));
-		textCipherTextArea.setTabSize(3);		
-		textCipherTextArea.setBorder(BorderFactory.createCompoundBorder(messageLabelBorder, 
-				BorderFactory.createEmptyBorder(10, 25, 10, 50)));		
-		textCipherTextArea.addMouseMotionListener(new MouseAdapter() {
-			public void mouseMoved(MouseEvent e) {
-				workPanelShowTimer.restart();
-				informationLabel.setForeground(new Color(0xAD0011));
-				informationLabel.setText("Timer reset. 2 mins left");
+		public VigenereCipher() {
+			keyWord = "shark";
+			shift = 0;	
+			engStartIndex = 97;
+			engLength = 26;
+			plainText = "";	
+			cipher = "";		
+			tempPassHash = 1477914;			
+			random = new Random();
+			incrementR = 255;
+			incrementG = 255;
+			incrementB = 255;
+			printRate = 5;	
+			lastKeyFiredTime = System.currentTimeMillis();
+			dragOffset = new Point[1];		
+			imageArrayIndex = 0;
+			bgTransitionDelay = 60000;
+		if(!Files.isRegularFile(Path.of("files\\.tmp"))) {
+			tmp = new File("files\\.tmp");
+			try {
+				tmp.createNewFile();
+			} catch (IOException e) {
+				e.printStackTrace();
 			}
-		});
-        
-        textCipherScrollPane = new JScrollPane(textCipherTextArea);
-		textCipherScrollPane.setPreferredSize(new Dimension(950,540));
-		textCipherScrollPane.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
-		textCipherScrollPane.setOpaque(false);				
-		gbc = new GridBagConstraints();
-		gbc.gridx = 0;
-		gbc.gridy = 1;
-		gbc.gridwidth = 6;
-		imagePanel.add(textCipherScrollPane, gbc);
-		
-		actionPane = new JPanel();
-		actionPane.setPreferredSize(new Dimension(900,83));
-		actionPane.setOpaque(false);
-		actionPane.setBorder(BorderFactory.createMatteBorder(2,0,0,0,
-  			  new Color(incrementR, incrementG, incrementB)));
-		actionPane.setLayout(new GridBagLayout());
-		gbc = new GridBagConstraints();
-		gbc.gridx = 0;
-		gbc.gridy = 2;
-		gbc.gridwidth = 6;
-		imagePanel.add(actionPane, gbc);
-		
-		cipherButton = new JButton("Cipher");
-		cipherButton.setFont(new Font("Verdana", Font.BOLD, 12));
-		cipherButton.setBackground(new Color(20,20,20));
-		cipherButton.setForeground(Color.LIGHT_GRAY);
-		cipherButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
-		cipherButton.setFocusable(true);
-		cipherButton.setMnemonic(0);
-		cipherButton.setLayout(new GridBagLayout());
-		gbc = new GridBagConstraints();
-		gbc.gridx = 0;
-		gbc.gridy = 0;
-		gbc.ipadx = 25;
-		gbc.ipady = 10;
-		gbc.insets = new Insets(0, 0, 0, 10);
-		actionPane.add(cipherButton, gbc);
-		cipherButton.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				cipherButtonActionPerformed(e);				
+			
+			mainFrame = new JFrame("VigenereCipher");
+			mainFrame.setResizable(false);
+			//mainFrame.setUndecorated(true);
+			try {
+	    	    img = ImageIO.read(new File("image\\Emblem.jpg"));	    	    
+	    	} catch (IOException e) {
+	    		e.printStackTrace();
+	    	} 
+			mainPanel = new ImagePanel();			
+			imagePanel = new ImagePanel();			
+			mainPanel.setLayout(new GridBagLayout());
+			mainFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+			mainFrame.addWindowListener(new WindowAdapter() {
+				public void windowClosing(WindowEvent e) {
+					tmp.delete();
+					System.exit(0);
+				}
+			});
+			mainFrame.setIconImage(img);
+			mainPanel.setPreferredSize(new Dimension(1024,768));
+			//Custom cursor implementation
+			// 1. Get the default toolkit
+	        Toolkit toolkit = Toolkit.getDefaultToolkit();
+	        // 2. Load the cursor image (Replace "cursor.png" with your file path or resource)
+	        // Note: For a reliable production path, use getClass().getResource("/cursor.png")
+	        Image cursorImage = toolkit.getImage("image\\cursor\\cursor.png");
+	        // 3. Define the hotspot (the exact pixel click-point, usually top-left 0,0)
+	        Point hotSpot = new Point(0, 0);
+	        // 4. Create the custom cursor
+	        customCursor = toolkit.createCustomCursor(cursorImage, hotSpot, "MyCustomCursor");	        
+			mainFrame.setCursor(customCursor);
+			imagePanel.setPreferredSize(new Dimension(1024,768));			
+			mainFrame.add(mainPanel, BorderLayout.CENTER);
+			mainFrame.addMouseListener(new MouseAdapter() {
+				@Override
+				public void mousePressed(MouseEvent e) {
+					dragOffset[0] = e.getPoint();
+				}					
+			});
+			
+			mainFrame.addMouseMotionListener(new MouseAdapter() {
+				public void mouseMoved(MouseEvent e) {
+					if(!passwordPane.isVisible())workPanelShowTimer.restart();
+					informationLabel.setForeground(new Color(0x2374FF));
+					String hours = String.format("%tH", Calendar.getInstance());
+					String minutes = String.format("%tM", Calendar.getInstance());
+					if(Integer.parseInt(minutes)+2<10)informationLabel.setText("Logout\s" + hours + ":" + "0" + (Integer.parseInt(minutes)+2));
+					else if (Integer.parseInt(minutes)+2>60) {
+						int h = (Integer.parseInt(hours)+1)%24;
+						int m = Integer.parseInt(minutes) + 2 - 60;
+						informationLabel.setText("Logout\s" + h + ":" + m);
+					}
+					else if (Integer.parseInt(minutes)+2==60) {
+						int h = (Integer.parseInt(hours)+1)%24;
+						String m = String.valueOf("00");
+						informationLabel.setText("Logout\s" + h + ":" + m);
+					}
+					else informationLabel.setText("Logout\s" + hours + ":" + (Integer.parseInt(minutes)+2));					
+				}
+				
+				@Override
+                public void mouseDragged(MouseEvent e) {
+                    if (dragOffset[0] != null) {
+                        Point current = e.getLocationOnScreen();
+                        mainFrame.setLocation(
+                            current.x - dragOffset[0].x,
+                            current.y - dragOffset[0].y
+                        );
+                    }
+                }
+			});	
+			
+			imagePanel.setLayout(new GridBagLayout());
+			imagePanel.setVisible(false);	
+			
+			//Custom cursor implementation
+			// 1. Get the default toolkit
+	        Toolkit textToolkit = Toolkit.getDefaultToolkit();
+	        // 2. Load the cursor image (Replace "cursor.png" with your file path or resource)
+	        // Note: For a reliable production path, use getClass().getResource("/cursor.png")
+	        Image textCursorImage = textToolkit.getImage("image\\cursor\\textCursor.png");
+	        // 3. Define the hotspot (the exact pixel click-point, usually top-left 0,0)
+	        Point textHotSpot = new Point(17, 0);
+	        // 4. Create the custom cursor
+	        textEditorCursor = textToolkit.createCustomCursor(textCursorImage, textHotSpot, "MyCustomCursor");
+			
+			passwordField = new JPasswordField(10);
+			passwordField.setActionCommand("Ok");
+			passwordField.setPreferredSize(new Dimension(200,22));			
+			passwordField.setCaretColor(Color.BLUE);
+			passwordField.setBackground(new Color(0x080808));
+			passwordField.setForeground(Color.WHITE);
+			passwordField.setHorizontalAlignment(JTextField.CENTER);
+			passwordField.setFont(new Font("Aerial", Font.BOLD, 14));
+			passwordField.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x461215)));
+			passwordField.setCursor(textEditorCursor);
+			passwordField.addActionListener(this);
+			passwordField.addKeyListener(new KeyAdapter() {
+				public void keyPressed(KeyEvent e) {
+					char echoChar;
+					int r = random.nextInt(   00255);
+					int g = random.nextInt(255);
+					int b = random.nextInt(255);
+					int echoCodePoint = random.nextInt(Character.MAX_VALUE);					
+					if (echoCodePoint >= 1155) echoChar = (char)(echoCodePoint);
+					else echoChar = (char)1155;
+					passwordField.setForeground(new Color(r, g, b));
+					passwordField.setEchoChar(echoChar);
+				}
+			});
+			okayButton = new JButton("Ok");
+			okayButton.setPreferredSize(new Dimension(50,22));
+			okayButton.setBackground(new Color(0x18181A));
+			okayButton.setForeground(new Color(0x4EA0DC));
+			okayButton.setFocusable(false);
+			okayButton.setBorder(BorderFactory.createSoftBevelBorder(0, Color.DARK_GRAY, new Color(0x461215)));
+			okayButton.addActionListener(this);
+			okayButton.setActionCommand("Ok");
+			label = new JLabel("Password");
+			label.setForeground(Color.LIGHT_GRAY);
+			label.setFont(new Font("Times New Roman", Font.ITALIC, 18));
+			label.setLabelFor(passwordField);
+			passwordPane = new JPanel(new FlowLayout(FlowLayout.TRAILING));
+			passwordPane.setOpaque(false);
+			passwordPane.add(label);
+			passwordPane.add(passwordField);
+			passwordPane.add(okayButton);
+			passwordPane.setVisible(true);		
+	        GridBagConstraints gbc;
+	        gbc = new GridBagConstraints();	        
+			gbc.gridx = 0;
+			gbc.gridy = 0;
+			gbc.insets = new Insets(620,0,0,0);
+			mainPanel.add(passwordPane, gbc);			
+			
+			gbc = new GridBagConstraints();
+			gbc.gridx = 0;
+			gbc.gridy = 0;		
+			mainPanel.add(imagePanel, gbc);
+					
+			adjustmentsPane = new JPanel();
+			adjustmentsPane.setPreferredSize(new Dimension(1024,135));
+			adjustmentsPane.setBackground(Color.BLUE);
+			adjustmentsPane.setOpaque(false);
+			adjustmentsPane.setLayout(new GridBagLayout());
+			gbc = new GridBagConstraints();
+			gbc.gridx = 0;
+			gbc.gridy = 0;
+			gbc.gridwidth = 6;
+			imagePanel.add(adjustmentsPane, gbc);
+			
+			keywordTextField= new JTextField(keyWord,10);			
+			keywordTextField.setCaretColor(new Color(0x2374FF));	
+			keywordTextField.setBackground(new Color(0x080808));
+			keywordTextField.setForeground(new Color(0x00970E));
+			keywordTextField.setFont(new Font("Aerial", Font.BOLD, 18));		
+			keywordTextField.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 1, new Color(0x174DA5)));
+			keywordTextField.setCursor(textEditorCursor);
+			keywordTextField.setHorizontalAlignment(0);		
+			gbc = new GridBagConstraints();
+			gbc.gridx = 0;
+			gbc.gridy = 0;
+			gbc.insets = new Insets(0,200,0,50);
+			adjustmentsPane.add(keywordTextField, gbc);
+			
+			shiftSpinnerLabel = new JLabel("Shift");
+			shiftSpinnerLabel.setForeground(new Color(0x9E9E9E));
+			shiftSpinnerLabel.setFont(new Font("Aerial", Font.ITALIC, 16));
+			gbc = new GridBagConstraints();
+			gbc.gridx = 1;
+			gbc.gridy = 0;
+			gbc.insets = new Insets(0,0,0,5);
+			adjustmentsPane.add(shiftSpinnerLabel, gbc);
+			shiftSpinner = new JSpinner();
+			shiftSpinner.setModel(new SpinnerNumberModel(0,0,null,1));	
+			//editor implementation
+			JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor)shiftSpinner.getEditor();
+			JTextField shiftSpinnerTextField = editor.getTextField();
+			shiftSpinnerTextField.setBackground(new Color(0x080808));			
+			shiftSpinnerTextField.setForeground(new Color(0x00970E));
+			shiftSpinner.setFont(new Font("Aerial", Font.BOLD, 16));
+			shiftSpinner.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
+			shiftSpinner.setFocusable(false);
+			shiftSpinnerTextField.setCursor(textEditorCursor);
+			gbc = new GridBagConstraints();
+			gbc.gridx = 2;
+			gbc.gridy = 0;
+			gbc.ipadx = 20;
+			gbc.insets = new Insets(0,0,0,75);
+			adjustmentsPane.add(shiftSpinner, gbc);
+			
+			Border infoPanelBaseBorder = BorderFactory.createBevelBorder(BevelBorder.LOWERED, Color.BLACK, Color.DARK_GRAY);
+			TitledBorder infoPanelBorder = BorderFactory.createTitledBorder(infoPanelBaseBorder, "Info", TitledBorder.CENTER, 
+					TitledBorder.DEFAULT_POSITION, new Font("Aerial", Font.ITALIC, 14), Color.WHITE);
+			
+			infoPanel = new JPanel();
+			infoPanel.setPreferredSize(new Dimension(350,90));		
+			infoPanel.setBorder(infoPanelBorder);
+			infoPanel.setLayout(new GridBagLayout());
+			infoPanel.setOpaque(false);
+			gbc = new GridBagConstraints();
+			gbc.gridx = 3;
+			gbc.gridy = 0;		
+			adjustmentsPane.add(infoPanel, gbc);	
+			
+			messageLabelBeveledBorder = BorderFactory.createMatteBorder(0,1,0,1, new Color(0x152550));
+			TitledBorder messageLabelBorder = BorderFactory.createTitledBorder(messageLabelBeveledBorder, "Message", TitledBorder.RIGHT, 
+					TitledBorder.DEFAULT_POSITION, new Font("Aerial", Font.ITALIC, 14), Color.WHITE);
+							
+			String s = String.format("%tH:%tM", Calendar.getInstance(), Calendar.getInstance());
+			informationLabel = new JLabel(s);
+			informationLabel.setFont(new Font("Times New Roman", Font.BOLD, 20));
+			informationLabel.setForeground(new Color(0xFFFFFF));
+			informationLabel.setBorder(BorderFactory.createEmptyBorder());
+			informationLabel.setFocusable(false);
+			gbc = new GridBagConstraints();
+			gbc.gridx = 0;
+			gbc.gridy = 0;		
+			gbc.insets = new Insets(0,0,10,0);
+			infoPanel.add(informationLabel, gbc);		
+			
+			textCipherTextArea = new JTextArea(
+					"28.\sSummary of Text Aids.\r\n"
+					+ "J-----J = Stress Mark\r\n"
+					+ "X = Period\r\n"
+					+ "Y = Comma\r\n"
+					+ "UD = Question Mark\r\n"
+					+ "XX = Colon\r\n"
+					+ "XY = Semicolon\r\n"
+					+ "KK------KK = Parenthesis \r\n"
+					+ "YY = Hyphen, Dash, Slant\r\n");
+			textCipherTextArea.setColumns(80);
+			textCipherTextArea.setLineWrap(true);
+			textCipherTextArea.setRows(5);
+			textCipherTextArea.setWrapStyleWord(true);		
+			textCipherTextArea.setBackground(new Color(0x050505));
+			textCipherTextArea.setForeground(new Color(0x8F0011));
+			textCipherTextArea.setSelectedTextColor(new Color(0x91FFF4));
+			textCipherTextArea.setSelectionColor(new Color(20,20,20));		
+			textCipherTextArea.setFont(new Font("Aerial", Font.BOLD, 18));
+			textCipherTextArea.setTabSize(3);		
+			textCipherTextArea.setBorder(BorderFactory.createCompoundBorder(messageLabelBorder, 
+					BorderFactory.createEmptyBorder(10, 25, 10, 50)));	
+			textCipherTextArea.setCursor(textEditorCursor);
+			textCipherTextArea.addMouseMotionListener(new MouseAdapter() {
+				public void mouseMoved(MouseEvent e) {
+					workPanelShowTimer.restart();
+					informationLabel.setForeground(new Color(0x2374FF));
+					String hours = String.format("%tH", Calendar.getInstance());
+					String minutes = String.format("%tM", Calendar.getInstance());
+					if(Integer.parseInt(minutes) + 2 < 10)informationLabel.setText("Logout\s" + hours + ":" + "0" + (Integer.parseInt(minutes)+2));
+					else if (Integer.parseInt(minutes) + 2 > 60) {
+						int h = (Integer.parseInt(hours) + 1) % 24;
+						int m = Integer.parseInt(minutes) + 2 - 60;
+						if(Integer.parseInt(minutes)+2<10)informationLabel.setText("Logout\s" + hours + ":" + "0" + (Integer.parseInt(minutes)+2));
+						else informationLabel.setText("Logout\s" + h + ":" + m);
+					}
+					else if (Integer.parseInt(minutes) + 2 == 60) {
+						int h = (Integer.parseInt(hours) + 1) % 24;
+						String m = String.valueOf("00");
+						informationLabel.setText("Logout\s" + h + ":" + m);
+					}
+					else informationLabel.setText("Logout\s" + hours + ":" + (Integer.parseInt(minutes)+2));
+				}
+			});
+			
+			textCipherTextArea.addKeyListener(new KeyAdapter() {
+				public void keyPressed(KeyEvent e) {
+					currentKeyFiredTime = System.currentTimeMillis();
+					workPanelShowTimer.restart();
+					if(currentKeyFiredTime>lastKeyFiredTime + 5000) {							
+						informationLabel.setForeground(new Color(0x2374FF));
+						String hours = String.format("%tH", Calendar.getInstance());
+						String minutes = String.format("%tM", Calendar.getInstance());
+						if(Integer.parseInt(minutes) + 2 < 10)informationLabel.setText("Logout\s" + hours + ":" + "0" + (Integer.parseInt(minutes)+2));
+						else if (Integer.parseInt(minutes) + 2 > 60) {
+							int h = (Integer.parseInt(hours) + 1) % 24;
+							int m = Integer.parseInt(minutes) + 2 - 60;
+							informationLabel.setText("Logout\s" + h + ":" + m);
+						}
+						else if (Integer.parseInt(minutes)+2 == 60) {
+							int h = (Integer.parseInt(hours)+1) % 24;
+							String m = String.valueOf("00");
+							informationLabel.setText("Logout\s" + h + ":" + m);
+						}
+						else informationLabel.setText("Logout\s" + hours + ":" + (Integer.parseInt(minutes)+2));
+					}
+					lastKeyFiredTime = currentKeyFiredTime;
+				}
+			});
+	        
+	        textCipherScrollPane = new JScrollPane(textCipherTextArea);
+			textCipherScrollPane.setPreferredSize(new Dimension(950,540));
+			textCipherScrollPane.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
+			textCipherScrollPane.setOpaque(false);				
+			gbc = new GridBagConstraints();
+			gbc.gridx = 0;
+			gbc.gridy = 1;
+			gbc.gridwidth = 6;
+			imagePanel.add(textCipherScrollPane, gbc);
+			
+			actionPane = new JPanel();
+			actionPane.setPreferredSize(new Dimension(900,83));
+			actionPane.setOpaque(false);
+			actionPane.setBorder(BorderFactory.createMatteBorder(2,0,0,0,
+					new Color(incrementR, incrementG, incrementB)));
+			actionPane.setLayout(new GridBagLayout());
+			gbc = new GridBagConstraints();
+			gbc.gridx = 0;
+			gbc.gridy = 2;
+			gbc.gridwidth = 6;
+			imagePanel.add(actionPane, gbc);
+			
+			cipherButton = new JButton("Cipher");
+			cipherButton.setFont(new Font("Verdana", Font.BOLD, 12));
+			cipherButton.setBackground(new Color(20,20,20));
+			cipherButton.setForeground(Color.LIGHT_GRAY);
+			cipherButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
+			cipherButton.setFocusable(true);
+			cipherButton.setMnemonic(0);
+			cipherButton.setLayout(new GridBagLayout());
+			gbc = new GridBagConstraints();
+			gbc.gridx = 0;
+			gbc.gridy = 0;
+			gbc.ipadx = 25;
+			gbc.ipady = 10;
+			gbc.insets = new Insets(0, 0, 0, 10);
+			actionPane.add(cipherButton, gbc);
+			cipherButton.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					cipherButtonActionPerformed(e);				
+				}
+			});
+			
+			decipherButton = new JButton("Decipher");
+			decipherButton.setFont(new Font("Verdana", Font.BOLD, 12));
+			decipherButton.setBackground(new Color(20,20,20));
+			decipherButton.setForeground(Color.LIGHT_GRAY);
+			decipherButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
+			decipherButton.setFocusable(true);
+			decipherButton.setLayout(new GridBagLayout());
+			gbc = new GridBagConstraints();
+			gbc.gridx = 1;
+			gbc.gridy = 0;
+			gbc.ipadx = 10;
+			gbc.ipady = 10;
+			gbc.insets = new Insets(0, 0, 0, 50);
+			actionPane.add(decipherButton, gbc);
+			decipherButton.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					decipherButtonActionPerformed(e);				
+				}
+			});
+			
+			readFileButton = new JButton("ReadFile");
+			readFileButton.setFont(new Font("Verdana", Font.BOLD, 12));
+			readFileButton.setBackground(new Color(20,20,20));
+			readFileButton.setForeground(Color.LIGHT_GRAY);
+			readFileButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
+			readFileButton.setFocusable(false);
+			readFileButton.setLayout(new GridBagLayout());
+			gbc = new GridBagConstraints();
+			gbc.gridx = 2;
+			gbc.gridy = 0;
+			gbc.ipadx = 10;
+			gbc.ipady = 10;
+			gbc.insets = new Insets(0, 0, 0, 10);
+			actionPane.add(readFileButton, gbc);
+			readFileButton.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					readFileButtonActionPerformed(e);				
+				}
+			});
+			
+			writeFileButton = new JButton("WriteFile");
+			writeFileButton.setToolTipText("Write blank screen to erase file");
+			writeFileButton.setFont(new Font("Verdana", Font.BOLD, 12));
+			writeFileButton.setBackground(new Color(20,20,20));
+			writeFileButton.setForeground(Color.LIGHT_GRAY);
+			writeFileButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
+			writeFileButton.setFocusable(false);
+			writeFileButton.setLayout(new GridBagLayout());
+			gbc = new GridBagConstraints();
+			gbc.gridx = 3;
+			gbc.gridy = 0;
+			gbc.ipadx = 10;
+			gbc.ipady = 10;
+			gbc.insets = new Insets(0, 0, 0, 50);
+			actionPane.add(writeFileButton, gbc);
+			writeFileButton.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e){				
+						writeFileButtonActionPerformed(e);							
+				}
+			});
+			
+			equalizeButton = new JButton("Equalize");
+			equalizeButton.setToolTipText("Flattens letters appearance frequency. Currently anavailable");
+			equalizeButton.setFont(new Font("Verdana", Font.BOLD, 12));
+			equalizeButton.setBackground(new Color(0x7F0000));
+			equalizeButton.setForeground(Color.LIGHT_GRAY);
+			equalizeButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
+			equalizeButton.setFocusable(false);
+			equalizeButton.setLayout(new GridBagLayout());
+			gbc = new GridBagConstraints();
+			gbc.gridx = 4;
+			gbc.gridy = 0;
+			gbc.ipadx = 20;
+			gbc.ipady = 8;
+			gbc.insets = new Insets(0, 0, 0, 10);
+			actionPane.add(equalizeButton, gbc);
+			equalizeButton.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					equalizeButtonActionPerformed(e);				
+				}
+			});
+			
+			clearScreenButton = new JButton("CLS");
+			clearScreenButton.setToolTipText("Clear screen");
+			clearScreenButton.setFont(new Font("Verdana", Font.BOLD, 12));
+			clearScreenButton.setBackground(new Color(0x001BCE));
+			clearScreenButton.setForeground(Color.WHITE);
+			clearScreenButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, Color.WHITE, Color.BLACK));
+			clearScreenButton.setFocusable(false);
+			clearScreenButton.setLayout(new GridBagLayout());
+			gbc = new GridBagConstraints();
+			gbc.gridx = 5;
+			gbc.gridy = 0;
+			gbc.ipadx = 10;
+			gbc.ipady = 8;
+			gbc.insets = new Insets(0, 0, 0, 10);
+			actionPane.add(clearScreenButton, gbc);
+			clearScreenButton.setActionCommand(clearScreenButton.getName());
+			clearScreenButton.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					clearScreenButtonActionPerformed(e);				
+				}
+			});
+			
+			exitButton = new JButton("EXIT");
+			exitButton.setFont(new Font("Verdana", Font.BOLD, 12));
+			exitButton.setBackground(new Color(20,20,20));
+			exitButton.setForeground(Color.WHITE);
+			exitButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(0,75,14),Color.BLACK));
+			exitButton.setFocusable(false);
+			exitButton.setLayout(new GridBagLayout());
+			gbc = new GridBagConstraints();
+			gbc.gridx = 6;
+			gbc.gridy = 0;
+			gbc.ipadx = 10;
+			gbc.ipady = 5;
+			gbc.insets = new Insets(0, 50, 0, 0);
+			actionPane.add(exitButton, gbc);
+			exitButton.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					try {
+						exitButtonActionPerformed(e);
+					} catch (InterruptedException e1) {
+						// TODO Auto-generated catch block
+						e1.printStackTrace();
+					}				
+				}
+			});		
+			
+			mainFrame.pack();
+			mainFrame.setLocationRelativeTo(null);
+			mainFrame.setVisible(true);				
+			GUIBorderFlash(); 
+			try {
+				BGIImageFlash();
+			} catch (IOException e1) {
+				// TODO Auto-generated catch block
+				e1.printStackTrace();
 			}
-		});
-		
-		decipherButton = new JButton("Decipher");
-		decipherButton.setFont(new Font("Verdana", Font.BOLD, 12));
-		decipherButton.setBackground(new Color(20,20,20));
-		decipherButton.setForeground(Color.LIGHT_GRAY);
-		decipherButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
-		decipherButton.setFocusable(true);
-		decipherButton.setLayout(new GridBagLayout());
-		gbc = new GridBagConstraints();
-		gbc.gridx = 1;
-		gbc.gridy = 0;
-		gbc.ipadx = 10;
-		gbc.ipady = 10;
-		gbc.insets = new Insets(0, 0, 0, 50);
-		actionPane.add(decipherButton, gbc);
-		decipherButton.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				decipherButtonActionPerformed(e);				
-			}
-		});
-		
-		readFileButton = new JButton("ReadFile");
-		readFileButton.setFont(new Font("Verdana", Font.BOLD, 12));
-		readFileButton.setBackground(new Color(20,20,20));
-		readFileButton.setForeground(Color.LIGHT_GRAY);
-		readFileButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
-		readFileButton.setFocusable(false);
-		readFileButton.setLayout(new GridBagLayout());
-		gbc = new GridBagConstraints();
-		gbc.gridx = 2;
-		gbc.gridy = 0;
-		gbc.ipadx = 10;
-		gbc.ipady = 10;
-		gbc.insets = new Insets(0, 0, 0, 10);
-		actionPane.add(readFileButton, gbc);
-		readFileButton.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				readFileButtonActionPerformed(e);				
-			}
-		});
-		
-		writeFileButton = new JButton("WriteFile");
-		writeFileButton.setToolTipText("Write blank screen to erase file");
-		writeFileButton.setFont(new Font("Verdana", Font.BOLD, 12));
-		writeFileButton.setBackground(new Color(20,20,20));
-		writeFileButton.setForeground(Color.LIGHT_GRAY);
-		writeFileButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
-		writeFileButton.setFocusable(false);
-		writeFileButton.setLayout(new GridBagLayout());
-		gbc = new GridBagConstraints();
-		gbc.gridx = 3;
-		gbc.gridy = 0;
-		gbc.ipadx = 10;
-		gbc.ipady = 10;
-		gbc.insets = new Insets(0, 0, 0, 50);
-		actionPane.add(writeFileButton, gbc);
-		writeFileButton.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e){				
-					writeFileButtonActionPerformed(e);							
-			}
-		});
-		
-		equalizeButton = new JButton("Equalize");
-		equalizeButton.setToolTipText("Flattens letters appearance frequency. Currently anavailable");
-		equalizeButton.setFont(new Font("Verdana", Font.BOLD, 12));
-		equalizeButton.setBackground(new Color(0x7F0000));
-		equalizeButton.setForeground(Color.LIGHT_GRAY);
-		equalizeButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(80,80,80), Color.BLACK));
-		equalizeButton.setFocusable(false);
-		equalizeButton.setLayout(new GridBagLayout());
-		gbc = new GridBagConstraints();
-		gbc.gridx = 4;
-		gbc.gridy = 0;
-		gbc.ipadx = 20;
-		gbc.ipady = 8;
-		gbc.insets = new Insets(0, 0, 0, 10);
-		actionPane.add(equalizeButton, gbc);
-		equalizeButton.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				equalizeButtonActionPerformed(e);				
-			}
-		});
-		
-		clearScreenButton = new JButton("CLS");
-		clearScreenButton.setToolTipText("Clear screen");
-		clearScreenButton.setFont(new Font("Verdana", Font.BOLD, 12));
-		clearScreenButton.setBackground(new Color(0,97,255));
-		clearScreenButton.setForeground(Color.WHITE);
-		clearScreenButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, Color.WHITE, Color.BLACK));
-		clearScreenButton.setFocusable(false);
-		clearScreenButton.setLayout(new GridBagLayout());
-		gbc = new GridBagConstraints();
-		gbc.gridx = 5;
-		gbc.gridy = 0;
-		gbc.ipadx = 10;
-		gbc.ipady = 8;
-		gbc.insets = new Insets(0, 0, 0, 10);
-		actionPane.add(clearScreenButton, gbc);
-		clearScreenButton.setActionCommand(clearScreenButton.getName());
-		clearScreenButton.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				clearScreenButtonActionPerformed(e);				
-			}
-		});
-		
-		exitButton = new JButton("EXIT");
-		exitButton.setFont(new Font("Verdana", Font.BOLD, 12));
-		exitButton.setBackground(new Color(20,20,20));
-		exitButton.setForeground(Color.WHITE);
-		exitButton.setBorder(BorderFactory.createBevelBorder(BevelBorder.RAISED, new Color(0,75,14),Color.BLACK));
-		exitButton.setFocusable(false);
-		exitButton.setLayout(new GridBagLayout());
-		gbc = new GridBagConstraints();
-		gbc.gridx = 6;
-		gbc.gridy = 0;
-		gbc.ipadx = 10;
-		gbc.ipady = 5;
-		gbc.insets = new Insets(0, 50, 0, 0);
-		actionPane.add(exitButton, gbc);
-		exitButton.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				try {
-					exitButtonActionPerformed(e);
-				} catch (InterruptedException e1) {
-					// TODO Auto-generated catch block
-					e1.printStackTrace();
-				}				
-			}
-		});		
-		
-		mainFrame.pack();
-		mainFrame.setLocationRelativeTo(null);
-		mainFrame.setVisible(true);					
-		GUIBorderFlash(); 
-		
-		workPanelShowTimer = new Timer(120000, new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				clearScreenButton.doClick();
-				keywordTextField.setText("shark");
-				shiftSpinner.setValue(0);
-				passwordPane.setVisible(true);            
-            	imagePanel.setVisible(false);
-            	workPanelShowTimer.stop();
-			}
-		});
-	}else {System.exit(0);
-	}
+			
+			workPanelShowTimer = new Timer(120000, new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+					clearScreenButton.doClick();
+					keywordTextField.setText("shark");
+					shiftSpinner.setValue(0);
+					passwordPane.setVisible(true);            
+	            	imagePanel.setVisible(false);
+	            	workPanelShowTimer.stop();
+	            }
+			});
+		}else {System.exit(0);}
 	}	
 	
 	public static void main(String[] args) throws UnsupportedAudioFileException, IOException, LineUnavailableException{
@@ -490,13 +632,15 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 		// TODO Auto-generated method stub
 		String cmd = e.getActionCommand();
 		String pass = "";
-		if (cmd==okayButton.getActionCommand()) { //Process the password.			
+		//Process the password.
+		if (cmd == okayButton.getActionCommand()) { 			
 			char[] input = passwordField.getPassword();
             for (int i = 0; i < input.length; i++) {
-				pass+=input[i];
+				if (Character.isDigit(input[i])) pass+=input[i];
 			}
-            if(pass.hashCode()==tempPassHash) {
+            if (pass.hashCode()==tempPassHash) {
             	GameSoundPlayback.secureUplinkSoundClip.stop();
+            	GameSoundPlayback.welcomeSoundClip.setFramePosition(0);
             	GameSoundPlayback.welcomeSoundClip.start();
     			passwordField.setText("");
     			for (int i = 0; i < input.length; i++) {
@@ -504,7 +648,7 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
     			}
             	passwordPane.setVisible(false);            
             	imagePanel.setVisible(true);
-            	workPanelShowTimer.start();
+            	workPanelShowTimer.start();            	
             }
             //Zero out the possible password, for security.
             Arrays.fill(input, '0');
@@ -707,7 +851,9 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 				}
 	}
 	
-	protected void equalizeButtonActionPerformed(ActionEvent e) {	
+	protected void equalizeButtonActionPerformed(ActionEvent e) {		
+		GameSoundPlayback.xKeyScoreForensicsClip.setFramePosition(0);
+		GameSoundPlayback.xKeyScoreForensicsClip.start();
 		textCipherTextArea.setEditable(false);
 		TreeMap<Character, Integer> openAlphabet = new TreeMap<Character, Integer>();
 		for (int i = 0; i < engLength; i++) {
@@ -815,7 +961,7 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 	}
 	
 	public void GUIBorderFlash() {
-		int delay = 7000; 	
+		int delay = 7000; 			
 		  ActionListener taskPerformer = new ActionListener() {
 		      public void actionPerformed(ActionEvent evt) {
 		    	  informationLabel.setForeground(new Color(0xFFFFFF));
@@ -840,6 +986,66 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 		  };new Timer(delay, taskPerformer).start();
 	}	
 	
+	public void BGIImageFlash() throws IOException{
+		List<BufferedImage> bgImageArrayList = unpackImages(Path.of("image\\effects\\bundle.bin"));
+		transitAlpha = "";
+    	decrement = "0.005";				
+		
+		BufferedImage[] imageStack = new BufferedImage[bgImageArrayList.size()];		
+		for (int i = 0; i < imageStack.length; i++) {
+				imageStack[i] = bgImageArrayList.get(i);			       
+		}
+		
+		bgChangeTimer = new Timer(bgTransitionDelay, new ActionListener() { 			
+	    	  public void actionPerformed(ActionEvent ae) {
+	    		  imageArrayIndex = random.nextInt(imageStack.length);
+	    		  ImagePanel.img1 = imageStack[imageArrayIndex];
+	    		  imageTransitionTimer = new Timer(40, new ActionListener() {
+	    				public void actionPerformed(ActionEvent ae) {
+	    					if(ImagePanel.alpha <= 0) {					
+	    						imageTransitionTimer.stop();
+	    						ImagePanel.img0 = imageStack[imageArrayIndex];
+	    						ImagePanel.alpha = 1f;
+	    						//mainFrame.repaint();
+	    					} else {
+	    						form = new Formatter();
+	    						transitAlpha = String.valueOf(form.format("%.3f", ImagePanel.alpha-Float.parseFloat(decrement)));    						
+	    						ImagePanel.alpha = Float.parseFloat(transitAlpha);								
+	    						transitAlpha = "";    						
+	    						//System.out.println(ImagePanel.alpha);
+	    						if(mainFrame.isVisible()) mainFrame.repaint();
+	    						else imagePanel.repaint();
+	    					}
+	    	           }
+	    			});imageTransitionTimer.start();
+	    	  } 
+	       });bgChangeTimer.start();
+	}		
+	
+	public static List<BufferedImage> unpackImages(Path bundleFile) throws IOException {
+        List<BufferedImage> images = new ArrayList<>();
+
+        try (DataInputStream dis = new DataInputStream(
+                new BufferedInputStream(Files.newInputStream(bundleFile)))) {
+            
+            // 1. Read total image count
+            int count = dis.readInt();
+
+            // 2. Read each image using its stored byte length
+            for (int i = 0; i < count; i++) {
+                int length = dis.readInt();
+                byte[] imageBytes = new byte[length];
+                dis.readFully(imageBytes); // Ensures all bytes are read
+
+                // Convert byte[] back to BufferedImage
+                try (ByteArrayInputStream bais = new ByteArrayInputStream(imageBytes)) {
+                    images.add(ImageIO.read(bais));
+                }
+            }
+        }
+        return images;
+    }
+	
 	protected void exitButtonActionPerformed(ActionEvent e) throws InterruptedException{		
 		if(GameSoundPlayback.secureUplinkSoundClip.isActive()||
 				GameSoundPlayback.welcomeSoundClip.isActive()) {
@@ -850,5 +1056,5 @@ public class VigenereCipher extends SimpleFileVisitor<Path> implements ActionLis
 		Thread.sleep(3000);
 		tmp.delete();
 		System.exit(0);
-	}
+	}		
 }

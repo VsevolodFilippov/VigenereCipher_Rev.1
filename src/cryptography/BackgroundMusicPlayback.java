@@ -10,9 +10,9 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 
 
 public class BackgroundMusicPlayback implements Runnable {
-	protected static File backgroundMusic = new File("sound\\StingerOS.wav");
-	protected static Clip backgroundMusicClip;
+	protected static File backgroundMusic = new File("sound\\StingerOS.wav");	
 	protected AudioInputStream backgroundAudioInputStream;
+	protected static Clip backgroundMusicClip;	
 	@Override
 	public void run() {
 		// TODO Auto-generated method stub
@@ -20,7 +20,7 @@ public class BackgroundMusicPlayback implements Runnable {
 			backgroundAudioInputStream = AudioSystem.getAudioInputStream(backgroundMusic);
 			backgroundMusicClip = AudioSystem.getClip();
 			backgroundMusicClip.open(backgroundAudioInputStream);
-	        backgroundMusicClip.loop(Clip.LOOP_CONTINUOUSLY);	        
+	        backgroundMusicClip.loop(Clip.LOOP_CONTINUOUSLY);	    	
 		} catch (LineUnavailableException | UnsupportedAudioFileException | IOException e) {
 			// TODO Auto-generated catch block
 			e.printStackTrace();
