@@ -40,13 +40,13 @@ public class GameSoundPlayback implements Runnable{
 			welcomeSoundClip = AudioSystem.getClip();
 			welcomeSoundClip.open(welcomeInputStream);
 			gainControl = (FloatControl) welcomeSoundClip.getControl(FloatControl.Type.MASTER_GAIN);
-			gainControl.setValue(-0.0f);
+			gainControl.setValue(-3.0f);
 			
 			xKeyScoreForensicsInputStream = AudioSystem.getAudioInputStream(xKeyScoreForensicsSound);
 			xKeyScoreForensicsClip = AudioSystem.getClip();
 			xKeyScoreForensicsClip.open(xKeyScoreForensicsInputStream);
 			gainControl = (FloatControl) xKeyScoreForensicsClip.getControl(FloatControl.Type.MASTER_GAIN);
-			gainControl.setValue(-0.0f);
+			gainControl.setValue(-5.0f);
 			
 			equalizedAudioInputStream = AudioSystem.getAudioInputStream(equalizeMusic);
 	    	equalizeMusicClip = AudioSystem.getClip();
