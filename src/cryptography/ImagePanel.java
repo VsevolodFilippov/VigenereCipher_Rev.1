@@ -24,7 +24,7 @@ public class ImagePanel extends JPanel{
 	    };
 	protected Composite alpha0 = null, alpha1 = null;	
 	
-	public ImagePanel() {
+	public ImagePanel() {		
 		alpha = Float.parseFloat("1.0");		
 		try {
 			img0 = ImageIO.read(new File("image\\frameBackground.jpg"));

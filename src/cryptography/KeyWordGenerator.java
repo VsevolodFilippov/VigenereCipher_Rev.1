@@ -1,12 +1,19 @@
 package cryptography;
 
+import java.awt.Color;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -14,12 +21,14 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class KeyWordGenerator {
+import javax.swing.JLabel;
+
+public class KeyWordGenerator implements Runnable {
 	private final int initialCodePoint;
 	private final int alphabetLength;	
 	private TreeMap<Integer, String> unicodeCharsMap;
 	private TreeMap<Integer, String> charSequenceExceptionMap;	
-	private TreeMap<Integer, String> dictionaryMap;
+	protected static TreeMap<Integer, String> dictionaryMap;
 	private int maxWordLength;
 	private Set<Map.Entry<Integer, String>> charSequenceExceptionSet;
 	private Set<Map.Entry<Integer, String>> unicodeCharsSet;
@@ -28,28 +37,69 @@ public class KeyWordGenerator {
 	private ArrayList vowelsArrayList;
 	private ArrayList consonantsArrayList;		
 	private String keyWord;
+	private int dictionaryEntries;
 	private Random r;
-	long totalDuration;
+	private long totalDuration;
+	private Thread keyWordGeneratorThread;
+	private long startTime;
+	private long timeElapsed;
+	protected static long assessedEndTime;
 	
-	public KeyWordGenerator(int initialCodePoint, int alphabetLength, int maxWordLength) {
+	public KeyWordGenerator(int initialCodePoint, int alphabetLength, int maxWordLength, int dictionaryEntries) {
+		keyWordGeneratorThread = new Thread(this, "kwgThread");
+		keyWordGeneratorThread.setDaemon(true);
+		keyWordGeneratorThread.start();
 		this.initialCodePoint = initialCodePoint;
 		this.alphabetLength = alphabetLength;
 		//up to twenty six letters 
 		this.maxWordLength = maxWordLength;		
 		dictionaryMap = new TreeMap<Integer, String>();	
 		charSequenceExceptionMap = new TreeMap<Integer, String>();
-		unicodeCharsMap = new TreeMap<Integer, String>();		
-		unicodeEntriesFileReader();	
-		long startTime = System.currentTimeMillis();
-		dictionaryBuilder();			
-		long endTime = System.currentTimeMillis();
-		totalDuration = endTime - startTime;		
+		unicodeCharsMap = new TreeMap<Integer, String>();	
+		this.dictionaryEntries = dictionaryEntries;
+	}
+	
+	public void run() {				
+		if (dictionaryEntries > 1) {
+			startTime = System.currentTimeMillis();	
+			DictionaryCompositionDialog.compositionSeqeunce = true;			
+			DictionaryCompositionDialog.dictionaryCompositionLaunchButton.setEnabled(false);	
+			DictionaryCompositionDialog.dictionaryVolumeSlider.setVisible(false);
+			DictionaryCompositionDialog.keywordLengthSlider.setVisible(false);
+			unicodeEntriesFileReader();
+			dictionaryBuilder();
+			writeDictionary();
+			try {
+				visitFile();
+			} catch (IOException e) {
+				// TODO Auto-generated catch block
+				e.printStackTrace();
+			}
+			DictionaryCompositionDialog.dictionaryVolumeLabel.setText("Complete");
+			try {
+				keyWordGeneratorThread.sleep(2000);
+			} catch (InterruptedException e) {
+				// TODO Auto-generated catch block
+				e.printStackTrace();
+			}		
+			long endTime = System.currentTimeMillis();
+			totalDuration = endTime - startTime;
+			DictionaryCompositionDialog.compositionSeqeunce = false;
+			DictionaryCompositionDialog.dictionaryVolumeLabel.setText(String.valueOf(dictionaryEntries));
+			DictionaryCompositionDialog.keywordLengthLabel.setText(String.valueOf((int)Math.round(totalDuration/1000)) + "\ssec.");			
+			DictionaryCompositionDialog.dictionaryCompositionLaunchButton.setEnabled(true);	
+			DictionaryCompositionDialog.dictionaryVolumeSlider.setVisible(true);
+			DictionaryCompositionDialog.keywordLengthSlider.setVisible(true);
+		} else {			
+			unicodeEntriesFileReader();
+			dictionaryBuilder();								
+		}			
 	}
 	
 	public void unicodeEntriesFileReader() {
 		if(!Files.isRegularFile(PathsReferenceList.unicodeCharSetPath)) {
 			new UnicodeCharsListGenerator();
-		}
+		}		
 		String key = "";
 		String value = "";
 		String tempKey = "";		
@@ -84,7 +134,7 @@ public class KeyWordGenerator {
 		unicodeCharsSet=unicodeCharsMap.entrySet();	
 		baseAlphabetArrayList = new ArrayList();
 		for (Map.Entry<Integer, String> me : unicodeCharsSet) {
-			if(me.getKey()>=initialCodePoint&&me.getKey()<=initialCodePoint+alphabetLength-1) {
+			if(me.getKey() >= initialCodePoint && me.getKey() <= initialCodePoint+alphabetLength-1) {
 				baseAlphabetArrayList.add((char)Character.codePointOf(me.getValue().toString()));
 			}			
 		}
@@ -105,23 +155,67 @@ public class KeyWordGenerator {
 		consonantsArrayList = new ArrayList();
 		consonantsArrayList.addAll(baseAlphabetArrayList);
 		consonantsArrayList.removeAll(vowelsArrayList);
-		int key = 1;
+		int key = 0;
 		int match = 0;
 		for (;;) {
 			wordGenerator();			
 			if(!dictionaryMap.containsValue(keyWord)) {
 				dictionaryMap.put(key, keyWord);
-				key++;
+				key++;				
+				if (dictionaryEntries > 1) {
+					timeElapsed = (System.currentTimeMillis() - startTime) / 1000;					
+					if(timeElapsed > 0) {
+						assessedEndTime = (dictionaryEntries - key) / (key / timeElapsed);
+						String hours = "";
+						String minutes = "";
+						String seconds = "";
+						int totalSeconds = (int)assessedEndTime;
+						int h = (int)Math.abs(totalSeconds / 3600);
+						int m = (int)Math.abs((totalSeconds - h * 3600) / 60);
+						int s = (int)(totalSeconds - h * 3600 - m * 60);
+						if(h < 10) {
+							hours = String.valueOf("0" + h);
+						} else {
+							hours = String.valueOf(h);
+						}
+						if(m < 10) {
+							minutes = String.valueOf("0" + m);
+						} else {
+							minutes = String.valueOf(m);
+						}
+						if(s < 10) {
+							seconds = String.valueOf("0" + s);
+						} else {
+							seconds = String.valueOf(s);
+						}
+						DictionaryCompositionDialog.informationLabel.setText("Time left:\s" +
+								hours + "\s:\s" + minutes + "\s:\s" + seconds);						
+					}
+					DictionaryCompositionDialog.dictionaryVolumeLabel.setText(String.valueOf(key));
+					DictionaryCompositionDialog.keywordLengthLabel.
+						setText(String.valueOf((key*100/dictionaryEntries) + "\s%"));
+				}				
+				if (dictionaryEntries <= 5000) {
+					try {
+						keyWordGeneratorThread.sleep(1);
+					} catch (InterruptedException e) {
+						// TODO Auto-generated catch block
+						e.printStackTrace();
+					}
+				}				
 			} else {
 				match++;
-				System.out.println("Match #:\s"+match);
+				System.out.println("Match #:\s" + match);
 				continue;
 			}
-			if(key == 2) break;
+			if(key == dictionaryEntries || DialogPanel.dialogActive == false) break;			
 		}
-		VigenereCipher.keywordTextField.setText(dictionaryMap.get(1));
-		VigenereCipher.informationLabel.setText("KeyWord created");		
-		dictionaryMap.clear();			
+		if (dictionaryEntries == 1) {
+			VigenereCipher.keywordTextField.setText(dictionaryMap.get(0));				
+			VigenereCipher.keywordTextField.setToolTipText(dictionaryMap.get(0));
+			VigenereCipher.informationLabel.setText("KeyWord created");		
+			dictionaryMap.clear();
+		}					
 	}
 	
 	public String wordGenerator() {
@@ -137,19 +231,57 @@ public class KeyWordGenerator {
 			tempKey = String.valueOf(baseAlphabetArrayList.get(r.nextInt(baseAlphabetArrayList.size())));			
 			if(!exceptionString.contains(tempKey))exceptionString+=tempKey;
 			else continue;			
-			if (keyWord.length()==0) {
+			if (keyWord.length() == 0) {
 				keyWord+=tempKey;
 				tempKey = "";
-			}else if(keyWord.length()>0) {
+			}else if(keyWord.length() > 0) {
 				pat = Pattern.compile("[" + meta.concat(exceptionString) + "]");
 				mat = pat.matcher(tempKey);
 				b = mat.matches();	
 				if(!b) {
-					keyWord+=tempKey;
+					keyWord += tempKey;
 					tempKey = "";
 				}
 			}else continue;					
-		}while(keyWord.length()!=maxWordLength);	
+		}while(keyWord.length() != maxWordLength);	
 		return keyWord;
+	}
+	
+	public void writeDictionary() {
+		dictionarySet = dictionaryMap.entrySet();
+		try (FileWriter fr = new FileWriter(PathsReferenceList.dictionaryPath.toString() + ".txt")) {
+    		for(Map.Entry<Integer, String> me: dictionarySet) {
+        		fr.write(me.getKey()+1 + ":\s" + me.getValue() + "\r");
+    		}
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		dictionarySet.clear();		
+	}
+	
+	public void visitFile() throws IOException{
+		Path start = Path.of("files");
+		  Files.walkFileTree(start, new SimpleFileVisitor<Path>(){
+		         @Override	         
+		         public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+		        	Files.setAttribute(file, "creationTime", FileTime.fromMillis(Long.MAX_VALUE));
+		        	Files.setAttribute(file, "lastModifiedTime", FileTime.fromMillis(Long.MAX_VALUE));
+		        	Files.setAttribute(file, "lastAccessTime", FileTime.fromMillis(Long.MAX_VALUE));
+		        	return FileVisitResult.CONTINUE;
+		         }
+		         
+		         @Override
+		         public FileVisitResult postVisitDirectory(Path dir, IOException e) throws IOException {
+		             if (e == null) {
+		                 Files.setAttribute(dir, "creationTime", FileTime.fromMillis(Long.MAX_VALUE));
+		                 Files.setAttribute(dir, "lastModifiedTime", FileTime.fromMillis(Long.MAX_VALUE));
+			        	 Files.setAttribute(dir, "lastAccessTime", FileTime.fromMillis(Long.MAX_VALUE));
+		                 return FileVisitResult.CONTINUE;
+		             } else {
+		                 // directory iteration failed
+		                 throw e;
+		             }
+		         }
+			});
 	}
 }

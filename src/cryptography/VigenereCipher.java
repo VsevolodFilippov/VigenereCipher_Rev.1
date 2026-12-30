@@ -47,23 +47,25 @@ public class VigenereCipher extends Component implements ActionListener {
 		
 		//GUI	
 		public int tempPassHash;
-		private JFrame mainFrame;
+		protected static JFrame mainFrame;
 		private JPanel mainPanel;
 		private JPanel imagePanel;
-		private BufferedImage img;
+		protected static BufferedImage img;
 		private BufferedImage img0;
 		private JPasswordField passwordField;
 		private JButton okayButton;
 		private JPanel passwordPane;
 		private JLabel label;
 		private JPanel adjustmentsPane;
+		private JPanel keywordGenerationPanel;
+		protected static JCheckBox dictionaryCompositionCheckBox;
 		private JPanel actionPane;	
 		protected static JTextField keywordTextField;
-		private JButton keywordGenerateButton;
+		protected static JButton keywordGenerateButton;
 		private JLabel shiftSpinnerLabel;
 		private JLabel keywordLengthLabel;
 		private JSpinner shiftSpinner;
-		private JSpinner keywordLengthSetSpinner;
+		private JSpinner keywordLengthSetSpinner;		
 		private JPanel infoPanel;
 		protected static JLabel informationLabel;
 		private JScrollPane textCipherScrollPane;
@@ -85,17 +87,26 @@ public class VigenereCipher extends Component implements ActionListener {
 		private Formatter form;
 		private long lastKeyFiredTime;
 		private long currentKeyFiredTime;
-		private Cursor customCursor;
+		protected static Cursor customCursor;
 		private Cursor textEditorCursor;
 		private Point[] dragOffset;		
 		private Timer imageTransitionTimer;
-		private Timer bgChangeTimer;
+		private Timer bgChangeTimer;		
 		private String transitAlpha;
 		private String decrement;
 		private int imageArrayIndex;
-		private int bgTransitionDelay;
+		private int bgTransitionDelay;		
+		private String [] systemFontsList;
 				
-		public VigenereCipher() {
+		public VigenereCipher() {				
+		if(!Files.isRegularFile(Path.of("files\\.tmp"))) {
+			tmp = new File("files\\.tmp");
+			try {
+				tmp.createNewFile();
+			} catch (IOException e) {
+				e.printStackTrace();
+			}
+			
 			keyWord = "shark";
 			shift = 0;	
 			engStartIndex = 97;
@@ -112,22 +123,17 @@ public class VigenereCipher extends Component implements ActionListener {
 			dragOffset = new Point[1];		
 			imageArrayIndex = 0;
 			bgTransitionDelay = 60000;
-		if(!Files.isRegularFile(Path.of("files\\.tmp"))) {
-			tmp = new File("files\\.tmp");
-			try {
-				tmp.createNewFile();
-			} catch (IOException e) {
-				e.printStackTrace();
-			}
+			systemFontsList = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames(Locale.ENGLISH);
 			
 			mainFrame = new JFrame("VigenereCipher");
 			mainFrame.setResizable(false);
-			//mainFrame.setUndecorated(true);
+			
 			try {
 	    	    img = ImageIO.read(new File("image\\Emblem.jpg"));	    	    
 	    	} catch (IOException e) {
 	    		e.printStackTrace();
 	    	} 
+			
 			mainPanel = new ImagePanel();			
 			imagePanel = new ImagePanel();			
 			mainPanel.setLayout(new GridBagLayout());			
@@ -166,15 +172,15 @@ public class VigenereCipher extends Component implements ActionListener {
 					informationLabel.setForeground(new Color(0x2374FF));
 					String hours = String.format("%tH", Calendar.getInstance());
 					String minutes = String.format("%tM", Calendar.getInstance());
-					if(Integer.parseInt(minutes)+2<10)informationLabel.setText("Logout\s" + hours + ":" + "0" + 
-							(Integer.parseInt(minutes)+2));
-					else if (Integer.parseInt(minutes)+2>60) {
-						int h = (Integer.parseInt(hours)+1)%24;
+					if(Integer.parseInt(minutes) + 2 < 10)informationLabel.setText("Logout\s" + hours + ":" + "0" + 
+							(Integer.parseInt(minutes) + 2));
+					else if (Integer.parseInt(minutes) + 2 > 60) {
+						int h = (Integer.parseInt(hours) + 1) % 24;
 						int m = Integer.parseInt(minutes) + 2 - 60;
 						informationLabel.setText("Logout\s" + h + ":" + m);
 					}
-					else if (Integer.parseInt(minutes)+2==60) {
-						int h = (Integer.parseInt(hours)+1)%24;
+					else if (Integer.parseInt(minutes) + 2 == 60) {
+						int h = (Integer.parseInt(hours) + 1) % 24;
 						String m = String.valueOf("00");
 						informationLabel.setText("Logout\s" + h + ":" + m);
 					}
@@ -194,6 +200,7 @@ public class VigenereCipher extends Component implements ActionListener {
 			});				
 			
 			imagePanel.setLayout(new GridBagLayout());
+			//imagePanel.setVisible(true);
 			imagePanel.setVisible(false);	
 			
 			//Custom cursor implementation
@@ -247,7 +254,7 @@ public class VigenereCipher extends Component implements ActionListener {
 			okayButton.setActionCommand("Ok");
 			
 			label = new JLabel("Password");
-			label.setForeground(Color.LIGHT_GRAY);
+			label.setForeground(Color.WHITE);
 			label.setFont(new Font("Times New Roman", Font.ITALIC, 18));
 			label.setLabelFor(passwordField);
 			passwordPane = new JPanel(new FlowLayout(FlowLayout.TRAILING));
@@ -255,6 +262,7 @@ public class VigenereCipher extends Component implements ActionListener {
 			passwordPane.add(label);
 			passwordPane.add(passwordField);
 			passwordPane.add(okayButton);
+			//passwordPane.setVisible(false);
 			passwordPane.setVisible(true);		
 	        GridBagConstraints gbc;
 	        gbc = new GridBagConstraints();	        
@@ -269,8 +277,7 @@ public class VigenereCipher extends Component implements ActionListener {
 			mainPanel.add(imagePanel, gbc);
 					
 			adjustmentsPane = new JPanel();
-			adjustmentsPane.setPreferredSize(new Dimension(1024,135));
-			adjustmentsPane.setBackground(Color.BLUE);
+			adjustmentsPane.setPreferredSize(new Dimension(1024,135));			
 			adjustmentsPane.setOpaque(false);
 			adjustmentsPane.setLayout(new GridBagLayout());
 			gbc = new GridBagConstraints();
@@ -287,6 +294,8 @@ public class VigenereCipher extends Component implements ActionListener {
 			keywordTextField.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 1, new Color(0x174DA5)));
 			keywordTextField.setCursor(textEditorCursor);
 			keywordTextField.setHorizontalAlignment(JTextField.CENTER);
+			ToolTipManager.sharedInstance().setInitialDelay(1000);
+			ToolTipManager.sharedInstance().setDismissDelay(15000);
 			keywordTextField.setToolTipText(keywordTextField.getText());
 			gbc = new GridBagConstraints();
 			gbc.gridx = 0;
@@ -295,9 +304,9 @@ public class VigenereCipher extends Component implements ActionListener {
 			adjustmentsPane.add(keywordTextField, gbc);			
 			
 			shiftSpinner = new JSpinner();
-			shiftSpinner.setModel(new SpinnerNumberModel(0,0,null,1));	
+			shiftSpinner.setModel(new SpinnerNumberModel(0, 0, null, 1));	
 			//editor implementation
-			JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor)shiftSpinner.getEditor();
+			JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) shiftSpinner.getEditor();
 			JTextField shiftSpinnerTextField = editor.getTextField();
 			shiftSpinnerTextField.setBackground(new Color(0x080808));			
 			shiftSpinnerTextField.setForeground(new Color(0x00970E));
@@ -305,12 +314,29 @@ public class VigenereCipher extends Component implements ActionListener {
 			shiftSpinner.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
 			shiftSpinner.setFocusable(false);
 			shiftSpinnerTextField.setCursor(textEditorCursor);
+			shiftSpinnerTextField.addMouseWheelListener(new MouseAdapter() {
+				public void mouseWheelMoved(MouseWheelEvent e) {
+					int initialValue = (int)shiftSpinner.getValue();
+					int notches = e.getWheelRotation();
+					int finalValue = 0;
+					if (notches < 0) {
+						finalValue = initialValue + Math.abs(notches);
+					} else {
+						finalValue = initialValue - notches;
+						if (finalValue < 0) {
+							finalValue = 0;
+						}
+					}					
+					shiftSpinner.setValue(finalValue);
+				}
+			});
+			
 			gbc = new GridBagConstraints();
 			gbc.gridx = 1;
 			gbc.gridy = 0;
 			gbc.ipadx = 20;
 			gbc.insets = new Insets(20, 20, 0, 0);
-			adjustmentsPane.add(shiftSpinner, gbc);
+			adjustmentsPane.add(shiftSpinner, gbc);			
 			
 			shiftSpinnerLabel = new JLabel("Shift");
 			shiftSpinnerLabel.setForeground(new Color(0x9E9E9E));
@@ -321,25 +347,70 @@ public class VigenereCipher extends Component implements ActionListener {
 			gbc.insets = new Insets(20, 10, 0, 30);
 			adjustmentsPane.add(shiftSpinnerLabel, gbc);
 			
-			keywordGenerateButton = new JButton("Generate");
+			keywordGenerationPanel = new JPanel();
+			keywordGenerationPanel.setLayout(new FlowLayout(FlowLayout.TRAILING));
+			keywordGenerationPanel.setPreferredSize(new Dimension(250, 35));
+			keywordGenerationPanel.setOpaque(false);
+			gbc = new GridBagConstraints();
+			gbc.gridx = 0;
+			gbc.gridy = 1;
+			gbc.insets = new Insets(15, 210, 0, 0);
+			adjustmentsPane.add(keywordGenerationPanel, gbc);
+			
+			dictionaryCompositionCheckBox = new JCheckBox("Dictionary");
+			dictionaryCompositionCheckBox.setHorizontalTextPosition(SwingConstants.LEFT);
+			dictionaryCompositionCheckBox.setFont(new Font("Blackadder ITC", Font.PLAIN, 18));
+			dictionaryCompositionCheckBox.setForeground(Color.WHITE);
+			dictionaryCompositionCheckBox.setOpaque(false);
+			dictionaryCompositionCheckBox.setFocusable(false);
+			keywordGenerationPanel.add(dictionaryCompositionCheckBox);
+			dictionaryCompositionCheckBox.addItemListener(new ItemListener() {
+				public void itemStateChanged(ItemEvent e) {
+					if(dictionaryCompositionCheckBox.isSelected()) {
+						if (KeyWordGenerator.assessedEndTime > 0) {
+							DictionaryCompositionDialog.dictionaryCompositionDialog.setVisible(true);
+						} else {
+							keywordGenerateButton.setForeground(Color.WHITE);
+							keywordGenerateButton.setFont(new Font("Blackadder ITC", Font.PLAIN, 18));
+							keywordGenerateButton.setText("Compose");
+							keywordGenerateButton.setEnabled(false);
+							keywordLengthSetSpinner.setEnabled(false);
+							DialogPanel.dialogActive = true;
+							new DictionaryCompositionDialog();
+						}												
+					} else {
+						if (KeyWordGenerator.assessedEndTime > 0) {
+							DictionaryCompositionDialog.dictionaryCompositionDialog.setVisible(false);
+						} else {
+							keywordGenerateButton.setForeground(new Color(0x4EA0DC));
+							keywordGenerateButton.setFont(new Font("Verdana", Font.BOLD, 12));
+							keywordGenerateButton.setText("Generate");
+							keywordGenerateButton.setEnabled(true);
+							keywordLengthSetSpinner.setEnabled(true);
+							DialogPanel.dialogActive = false;
+							DialogPanel.bgChangeTimer.stop();
+						}
+												
+					}			
+				}
+			});
+			
+			keywordGenerateButton = new JButton("Generate");					
 			keywordGenerateButton.setPreferredSize(new Dimension(100, 25));
 			keywordGenerateButton.setFont(new Font("Verdana", Font.BOLD, 12));
 			keywordGenerateButton.setBackground(new Color(0x18181A));
 			keywordGenerateButton.setForeground(new Color(0x4EA0DC));
 			keywordGenerateButton.setFocusable(false);
 			keywordGenerateButton.setOpaque(false);
-			keywordGenerateButton.setBorder(BorderFactory.createSoftBevelBorder(0, Color.DARK_GRAY, new Color(0x461215)));			
-			keywordGenerateButton.setLayout(new GridBagLayout());
-			gbc = new GridBagConstraints();
-			gbc.gridx = 0;
-			gbc.gridy = 1;
-			gbc.insets = new Insets(20, 250, 0, 0);
-			adjustmentsPane.add(keywordGenerateButton, gbc);
+			keywordGenerateButton.setBorder(BorderFactory.createSoftBevelBorder(0, Color.DARK_GRAY, new Color(0x461215)));							
+			keywordGenerationPanel.add(keywordGenerateButton);
 			keywordGenerateButton.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
 					// TODO Auto-generated method stub
-					keywordGenerateButtonActionPerformed(e);
+					if (e.getActionCommand() == "Generate") {
+						keywordGenerateButtonActionPerformed(e);
+					} 				
 				}
 			});
 			keywordGenerateButton.setActionCommand(keywordGenerateButton.getName());
@@ -359,17 +430,38 @@ public class VigenereCipher extends Component implements ActionListener {
 			JTextField keywordLengthSetSpinnerTextField = editor.getTextField();
 			keywordLengthSetSpinnerTextField.setBackground(new Color(0x080808));			
 			keywordLengthSetSpinnerTextField.setForeground(new Color(0x4EA0DC));
-			//keywordLengthSetSpinnerTextField.setComponentPopupMenu();
 			keywordLengthSetSpinner.setFont(new Font("Aerial", Font.BOLD, 16));
 			keywordLengthSetSpinner.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
 			keywordLengthSetSpinner.setFocusable(false);
 			keywordLengthSetSpinnerTextField.setCursor(textEditorCursor);
+			keywordLengthSetSpinnerTextField.addMouseWheelListener(new MouseAdapter() {
+				public void mouseWheelMoved(MouseWheelEvent e) {
+					if (!dictionaryCompositionCheckBox.isSelected()) {
+						int initialValue = (int)keywordLengthSetSpinner.getValue();
+						int notches = e.getWheelRotation();
+						int finalValue = 0;
+						if (notches < 0) {
+							finalValue = initialValue + Math.abs(notches);
+							if (finalValue > 26) {
+								finalValue = 26;
+							}
+						} else {
+							finalValue = initialValue - notches;
+							if (finalValue < 0) {
+								finalValue = 0;
+							}
+						}					
+						keywordLengthSetSpinner.setValue(finalValue);
+					}					
+				}
+			});
 			gbc = new GridBagConstraints();
 			gbc.gridx = 1;
 			gbc.gridy = 1;
 			gbc.ipadx = 20;
 			gbc.insets = new Insets(20, 20, 0, 0);
-			adjustmentsPane.add(keywordLengthSetSpinner, gbc);			
+			adjustmentsPane.add(keywordLengthSetSpinner, gbc);	
+			
 			
 			Border infoPanelBaseBorder = BorderFactory.createBevelBorder(BevelBorder.LOWERED, Color.BLACK, Color.DARK_GRAY);
 			TitledBorder infoPanelBorder = BorderFactory.createTitledBorder(infoPanelBaseBorder, "Info", TitledBorder.CENTER, 
@@ -387,7 +479,7 @@ public class VigenereCipher extends Component implements ActionListener {
 			gbc.insets = new Insets(0, 0 , 15, 10);
 			adjustmentsPane.add(infoPanel, gbc);	
 			
-			messageLabelBeveledBorder = BorderFactory.createMatteBorder(0,1,0,1, new Color(0x480D0F));
+			messageLabelBeveledBorder = BorderFactory.createMatteBorder(0,1,0,1, Color.DARK_GRAY);
 			TitledBorder messageLabelBorder = BorderFactory.createTitledBorder(messageLabelBeveledBorder, "Message", TitledBorder.RIGHT, 
 					TitledBorder.DEFAULT_POSITION, new Font("Aerial", Font.ITALIC, 14), Color.WHITE);
 							
@@ -417,7 +509,7 @@ public class VigenereCipher extends Component implements ActionListener {
 			textCipherTextArea.setLineWrap(true);
 			textCipherTextArea.setRows(5);
 			textCipherTextArea.setWrapStyleWord(true);		
-			textCipherTextArea.setBackground(new Color(0x050505));
+			textCipherTextArea.setBackground(new Color(0x080808));
 			textCipherTextArea.setForeground(new Color(0x8F0011));
 			textCipherTextArea.setSelectedTextColor(new Color(0x91FFF4));
 			textCipherTextArea.setSelectionColor(new Color(20,20,20));		
@@ -432,11 +524,11 @@ public class VigenereCipher extends Component implements ActionListener {
 					informationLabel.setForeground(new Color(0x2374FF));
 					String hours = String.format("%tH", Calendar.getInstance());
 					String minutes = String.format("%tM", Calendar.getInstance());
-					if(Integer.parseInt(minutes) + 2 < 10)informationLabel.setText("Logout\s" + hours + ":" + "0" + (Integer.parseInt(minutes)+2));
+					if(Integer.parseInt(minutes) + 2 < 10) informationLabel.setText("Logout\s" + hours + ":" + "0" + (Integer.parseInt(minutes)+2));
 					else if (Integer.parseInt(minutes) + 2 > 60) {
 						int h = (Integer.parseInt(hours) + 1) % 24;
 						int m = Integer.parseInt(minutes) + 2 - 60;
-						if(Integer.parseInt(minutes)+2<10)informationLabel.setText("Logout\s" + hours + ":" + "0" + (Integer.parseInt(minutes)+2));
+						if(Integer.parseInt(minutes)+2<10) informationLabel.setText("Logout\s" + hours + ":" + "0" + (Integer.parseInt(minutes)+2));
 						else informationLabel.setText("Logout\s" + h + ":" + m);
 					}
 					else if (Integer.parseInt(minutes) + 2 == 60) {
@@ -455,6 +547,7 @@ public class VigenereCipher extends Component implements ActionListener {
 						clearScreenButton.doClick();
 						keywordTextField.setText("shark");
 						shiftSpinner.setValue(0);
+						keywordLengthSetSpinner.setValue(0);
 						passwordPane.setVisible(true);            
 		            	imagePanel.setVisible(false);
 		            	workPanelShowTimer.stop();
@@ -662,10 +755,11 @@ public class VigenereCipher extends Component implements ActionListener {
 			
 			mainFrame.pack();
 			mainFrame.setLocationRelativeTo(null);
-			mainFrame.setVisible(true);				
+			mainFrame.setVisible(true);
+			
 			GUIBorderFlash(); 
 			try {
-				BGIImageFlash();
+				BGIImageFlash();				
 			} catch (IOException e1) {
 				// TODO Auto-generated catch block
 				e1.printStackTrace();
@@ -676,7 +770,10 @@ public class VigenereCipher extends Component implements ActionListener {
 					clearScreenButton.doClick();
 					keywordTextField.setText("shark");
 					shiftSpinner.setValue(0);
-					passwordPane.setVisible(true);            
+					keywordLengthSetSpinner.setValue(0);
+					keywordTextField.setToolTipText("");
+					DictionaryCompositionDialog.dictionaryCompositionDialog.setVisible(false);
+					passwordPane.setVisible(true);					
 	            	imagePanel.setVisible(false);
 	            	workPanelShowTimer.stop();
 	            }
@@ -696,7 +793,7 @@ public class VigenereCipher extends Component implements ActionListener {
 		GameSoundPlayback gsp = new GameSoundPlayback();
 		gameSoundThread = new Thread(gsp);
 		gameSoundThread.setDaemon(true);
-		gameSoundThread.start();			
+		gameSoundThread.start();
 	}
 
 	@Override
@@ -721,6 +818,9 @@ public class VigenereCipher extends Component implements ActionListener {
     			}
             	passwordPane.setVisible(false);            
             	imagePanel.setVisible(true);
+            	if (dictionaryCompositionCheckBox.isSelected()) {
+            		DictionaryCompositionDialog.dictionaryCompositionDialog.setVisible(true);
+            	}
             	workPanelShowTimer.start();
             	textCipherTextArea.grabFocus();
             }
@@ -819,25 +919,23 @@ public class VigenereCipher extends Component implements ActionListener {
 	}
 	
 	protected void keywordGenerateButtonActionPerformed(ActionEvent e) {
-		if ((int)keywordLengthSetSpinner.getValue()<=0) {
+		if ((int)keywordLengthSetSpinner.getValue() <= 0) {
 			keywordTextField.setText("");
 			informationLabel.setText("Incorrect length");
-		} else if ((int)keywordLengthSetSpinner.getValue()>26) {
+			keywordTextField.setToolTipText("");
+		} else if ((int)keywordLengthSetSpinner.getValue() > 26) {
 			keywordLengthSetSpinner.setValue(26);
-			new KeyWordGenerator(65, 26, 26);
-			keywordTextField.setToolTipText(keywordTextField.getText());
+			new KeyWordGenerator(65, 26, 26, 1);
 		} else {
-			new KeyWordGenerator(65, 26, (int)keywordLengthSetSpinner.getValue());
-			keywordTextField.setToolTipText(keywordTextField.getText());
+			new KeyWordGenerator(65, 26, (int)keywordLengthSetSpinner.getValue(), 1);
 		}		
-	}
+	}	
 	
 	protected void cipherButtonActionPerformed(ActionEvent e) {
 		cipher = "";
-		keyWord = keywordTextField.getText();
-		keywordTextField.setToolTipText("");
+		keyWord = keywordTextField.getText();		
 		textCipherTextArea.grabFocus();
-		if (keyWord.length()!=0) {			
+		if (keyWord.length() != 0) {			
 			shift = (int)shiftSpinner.getValue();
 			plainText = textCipherTextArea.getText();
 			cipheringEngine();	
@@ -971,8 +1069,8 @@ public class VigenereCipher extends Component implements ActionListener {
 		for (int i = 0; i < textCipherTextArea.getColumns(); i++) {
 			textCipherTextArea.append("_");
 		}
-		textCipherTextArea.append("\n");
-		textCipherTextArea.append("Total chars:\s"+String.valueOf(totalEntries)+"\n");
+		textCipherTextArea.append("\n\n");
+		textCipherTextArea.append("Total chars:\s"+String.valueOf(totalEntries)+"\n\n");
 		int average = totalEntries/engLength;		
 		textCipherTextArea.append("Ch."+"\t"+"Qtty."+"\t"+"\sDist."+"\n");		
 		
@@ -994,11 +1092,7 @@ public class VigenereCipher extends Component implements ActionListener {
 			if(absoluteDifference<0) textCipherTextArea.append("\s(-"+String.valueOf(Math.abs(absoluteDifference)+")"+"\n"));
 			else if(absoluteDifference>0) textCipherTextArea.append("\s(+"+String.valueOf(Math.abs(absoluteDifference)+")"+"\n"));
 			else textCipherTextArea.append("\n");
-		}			
-		
-		for (int i = 0; i < textCipherTextArea.getColumns(); i++) {
-			textCipherTextArea.append("_");
-		}
+		}	
 	}
 	
 	protected void clearScreenButtonActionPerformed(ActionEvent e) {
@@ -1097,14 +1191,12 @@ public class VigenereCipher extends Component implements ActionListener {
 	    					if(ImagePanel.alpha <= 0) {					
 	    						imageTransitionTimer.stop();
 	    						ImagePanel.img0 = imageStack[imageArrayIndex];
-	    						ImagePanel.alpha = 1f;
-	    						//mainFrame.repaint();
+	    						ImagePanel.alpha = 1f;	    						
 	    					} else {
 	    						form = new Formatter();
 	    						transitAlpha = String.valueOf(form.format("%.3f", ImagePanel.alpha-Float.parseFloat(decrement)));    						
 	    						ImagePanel.alpha = Float.parseFloat(transitAlpha);								
-	    						transitAlpha = "";    						
-	    						//System.out.println(ImagePanel.alpha);
+	    						transitAlpha = "";    	    						
 	    						if(mainFrame.isVisible()) mainFrame.repaint();
 	    						else imagePanel.repaint();
 	    					}
@@ -1112,7 +1204,7 @@ public class VigenereCipher extends Component implements ActionListener {
 	    			});imageTransitionTimer.start();
 	    	  } 
 	       });bgChangeTimer.start();
-	}		
+	}			
 	
 	public static List<BufferedImage> unpackImages(Path bundleFile) throws IOException {
         List<BufferedImage> images = new ArrayList<>();
